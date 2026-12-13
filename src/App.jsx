@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { askGemini } from "./services/aiService.js";
 
 // ── New Palette ───────────────────────────────────────────
 const C = {
@@ -261,13 +262,7 @@ function AIAdvisor({ transactions }) {
     while(apiMessages.length>0&&apiMessages[0].role==="model") apiMessages.shift();
     let fullReply="";
     try {
-      const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${import.meta.env.VITE_GEMINI_API_KEY}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({system_instruction:{parts:[{text:systemPrompt}]},contents:apiMessages})
-      });
-      const d=await res.json();
-      if(!res.ok) throw new Error(d?.error?.message||"API error");
-      fullReply=d.candidates?.[0]?.content?.parts?.[0]?.text||"";
+      fullReply=await askGemini(systemPrompt,apiMessages);
       // Simulate streaming
       const words=fullReply.split(" "); let current="";
       for(const word of words){
@@ -278,12 +273,7 @@ function AIAdvisor({ transactions }) {
       setMessages(prev=>{const u=[...prev];u[u.length-1]={role:"assistant",text:fullReply,streaming:false};return u;});
       // Extract insight
       try{
-        const r2=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${import.meta.env.VITE_GEMINI_API_KEY}`,{
-          method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({system_instruction:{parts:[{text:"Return ONLY valid JSON, no markdown."}]},contents:[{role:"user",parts:[{text:`User: "${userMsg}" Advisor: "${fullReply}" → JSON: {"category":"spending"|"saving"|"budget","urgency":"high"|"medium"|"low","action":"one step or null"}`}]}]})
-        });
-        const d2=await r2.json();
-        const t=d2.candidates?.[0]?.content?.parts?.[0]?.text||"{}";
+        const t=await askGemini("Return ONLY valid JSON, no markdown.",[{role:"user",parts:[{text:`User: "${userMsg}" Advisor: "${fullReply}" → JSON: {"category":"spending"|"saving"|"budget","urgency":"high"|"medium"|"low","action":"one step or null"}`}]}])||"{}";
         setInsight(JSON.parse(t.replace(/```json|```/g,"").trim()));
       }catch{}
     } catch(e) {
@@ -355,12 +345,7 @@ function BudgetPredictor() {
   async function predict() {
     setLoading(true);
     try {
-      const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${import.meta.env.VITE_GEMINI_API_KEY}`,{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({system_instruction:{parts:[{text:"Budget prediction AI. ONLY valid JSON, no markdown."}]},contents:[{role:"user",parts:[{text:`Spending: Jan:2100,Feb:1850,Mar:2400,Apr:2200,May:1980,Jun:2340. Income:₹4200. Return JSON: {"predicted":number,"confidence":"high"|"medium"|"low","tip":"one sentence","trend":"up"|"down"|"stable","breakdown":{"food":number,"bills":number,"entertainment":number,"other":number}}`}]}]})
-      });
-      const d=await res.json();
-      const t=d.candidates?.[0]?.content?.parts?.[0]?.text||"{}";
+      const t=await askGemini("Budget prediction AI. ONLY valid JSON, no markdown.",[{role:"user",parts:[{text:`Spending: Jan:2100,Feb:1850,Mar:2400,Apr:2200,May:1980,Jun:2340. Income:₹4200. Return JSON: {"predicted":number,"confidence":"high"|"medium"|"low","tip":"one sentence","trend":"up"|"down"|"stable","breakdown":{"food":number,"bills":number,"entertainment":number,"other":number}}`}]}])||"{}";
       const p=JSON.parse(t.replace(/```json|```/g,"").trim());
       setPredicted(p.predicted); setInsight(p);
     } catch {

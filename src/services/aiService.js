@@ -1,25 +1,17 @@
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
-function getKey() {
-  return import.meta.env.VITE_GEMINI_API_KEY;
+// All Gemini calls go through our own /api/gemini route, which holds the key server-side.
+export async function askGemini(system, contents) {
+  const res = await fetch("/api/gemini", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ system, contents }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || "AI request failed");
+  return data.text || "";
 }
 
 async function callGemini(systemPrompt, userMessage) {
-  const res = await fetch(`${GEMINI_URL}?key=${getKey()}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userMessage }] }],
-    }),
-  });
-
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err?.error?.message || "Gemini API error");
-  }
-
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return askGemini(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }]);
 }
 
 async function callGeminiWithHistory(systemPrompt, messages) {
@@ -27,25 +19,8 @@ async function callGeminiWithHistory(systemPrompt, messages) {
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: m.content }],
   }));
-
-  const res = await fetch(`${GEMINI_URL}?key=${getKey()}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents,
-    }),
-  });
-
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err?.error?.message || "Gemini API error");
-  }
-
-  const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  return askGemini(systemPrompt, contents);
 }
-
 export async function streamChat(messages, systemPrompt, onToken) {
   try {
     const fullReply = await callGeminiWithHistory(systemPrompt, messages);

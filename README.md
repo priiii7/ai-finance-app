@@ -1,6 +1,6 @@
 # 💰 AI Financial Management App
 
-A fully functional, AI-powered personal finance manager built with React and Gemini AI. Features a retro pixel aesthetic inspired by classic portfolio design, with real-time AI insights, gamified savings goals, and complete transaction management.
+A fully functional, AI-powered personal finance manager built with React and Gemini AI. Features a cassette-tape UI in purple, mint and coral, with real-time AI insights, gamified savings goals, and complete transaction management.
 
 🔗 **Live Demo:** [banking-app-coral-two.vercel.app](https://banking-app-coral-two.vercel.app)
 
@@ -27,18 +27,17 @@ A fully functional, AI-powered personal finance manager built with React and Gem
 - Visual completion animation
 
 ### 📊 Transaction Management
-- **Add** transactions via retro pixel popup form
+- **Add** transactions via a popup form
 - **Edit** any existing transaction
 - **Delete** transactions
 - **localStorage persistence** — data survives page refresh
 - Impulse vs Planned spending tags on every transaction
 
-### 🎨 Retro Pixel UI
-- Grid paper background
-- Floppy disk card components
+### 🎨 Cassette UI
+- Cassette-tape card components
+- Purple, mint and coral palette from one theme file
 - Chunky pill navigation bar
-- Pixel/monospace typography throughout
-- Floating sticker badges
+- Monospace typography throughout
 
 ---
 
@@ -46,7 +45,8 @@ A fully functional, AI-powered personal finance manager built with React and Gem
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | React 18 + Vite |
+| Frontend | React 19 + Vite |
+| API proxy | Vercel serverless function (`api/gemini.js`) |
 | Styling | Inline styles with design tokens |
 | AI | Google Gemini 2.5 Flash API |
 | Storage | localStorage |
@@ -96,15 +96,14 @@ src/
 
 ```bash
 # Clone the repo
-git clone https://github.com/priiii7/banking-app.git
-cd banking-app
+git clone https://github.com/priiii7/ai-finance-app.git
+cd ai-finance-app
 
 # Install dependencies
 npm install
 
-# Add your Gemini API key
-# Create a .env file in the root:
-echo "VITE_GEMINI_API_KEY=your_key_here" > .env
+# Add your Gemini API key (server-side only, never prefixed with VITE_)
+echo "GEMINI_API_KEY=your_key_here" > .env
 
 # Start the dev server
 npm run dev
@@ -118,7 +117,7 @@ Get a free Gemini API key at [aistudio.google.com](https://aistudio.google.com)
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_GEMINI_API_KEY` | Google Gemini API key (free at aistudio.google.com) |
+| `GEMINI_API_KEY` | Google Gemini API key (free at aistudio.google.com). Read only by the server: `api/gemini.js` on Vercel, and a small Vite middleware during `npm run dev`. On Vercel, add it under Project → Settings → Environment Variables. |
 
 ---
 
@@ -132,6 +131,9 @@ Keeps the project frontend-only with zero backend cost. A real production versio
 
 **Why inline styles over CSS/Tailwind?**
 Component-level style isolation with a centralized theme token file (`utils/theme.js`) — all colors and fonts defined once, used everywhere.
+
+**Why a server-side proxy for Gemini?**
+Any `VITE_`-prefixed variable is bundled into the browser JavaScript, so calling Gemini straight from React would expose the API key to every visitor. The browser calls `/api/gemini` instead, and only the serverless function holds the key. It also caps request size so the route can't be used as a free open proxy.
 
 **Why separate `aiService.js`?**
 Isolates all API logic so switching models (Gemini → Claude → GPT) requires changing only one file.
